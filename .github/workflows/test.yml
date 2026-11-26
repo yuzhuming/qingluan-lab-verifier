@@ -1,0 +1,26 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      # 测试里 streamlit / openai 是桩，只需装 Office 导出与图像相关的依赖，
+      # 不装 streamlit 可以让 CI 快很多。
+      - name: 安装测试依赖
+        run: pip install Pillow python-docx python-pptx lxml
+
+      - name: 运行测试
+        run: python tests/test_app.py

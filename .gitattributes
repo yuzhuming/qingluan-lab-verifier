@@ -1,0 +1,12 @@
+# 统一换行符
+* text=auto eol=lf
+
+# Windows 批处理必须保持 CRLF —— 不能被 git 规范化成 LF，
+# 否则从 GitHub 下载 ZIP 解压后双击会一闪而过（cmd.exe 解析失败）。
+*.bat -text
+*.cmd -text
+
+*.png binary
+*.jpg binary
+*.docx binary
+*.pptx binary

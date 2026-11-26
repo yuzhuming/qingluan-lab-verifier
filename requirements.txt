@@ -1,0 +1,12 @@
+# 药学实验结果分析助手 — 依赖清单
+# 需要 Python 3.9 及以上
+
+streamlit>=1.36,<1.51
+openai>=1.40
+Pillow>=10.0
+python-docx>=1.1
+python-pptx>=0.6.21
+lxml>=4.9
+
+# 可选：需要直接上传 iPhone 的 HEIC 照片时，取消下面这行注释
+# pillow-heif>=0.16
