@@ -2,10 +2,14 @@
 
 > 把实验记录截图变成**可核对**的结构化数据，再交给 AI 分析——中间那一步人工核对，不允许跳过。
 
+**English** — A local Streamlit tool for lab researchers. It transcribes experiment-record screenshots into structured text, forces the user through a hash-bound human verification step, then asks an LLM whether the results are reasonable and whether repeated batches can be pooled. Built around one idea: **AI transcription is not trustworthy until a human has signed off on every number.**
+
 一个跑在本地的 Streamlit 小工具，面向药学 / 生物 / 分析化学方向的研究生。
 日常场景是：做完实验、截下仪器数据、想让 AI 帮忙判断结果是否合理，**但又不敢信 AI 转录出来的数字**。
 
 这个工具就是为这个矛盾做的：不追求"全自动"，而是把 AI 放在*可核查*的位置上。
+
+![界面](docs/ui.png)
 
 ---
 
