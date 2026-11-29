@@ -1,6 +1,6 @@
 @echo off
 cd /d "%~dp0"
-title 药学实验分析助手
+title 实验数据核对器
 
 if not exist "app.py" goto NOFILES
 if not exist "requirements.txt" goto NOFILES

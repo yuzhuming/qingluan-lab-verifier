@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-药学实验结果智能分析助手（Streamlit 单文件版）
+实验数据核对器（Streamlit 单文件版）
 
 流程：上传本批截图 → AI 识图 → 双次差分 → 逐项核对 → 入册
       → 多批累积 → 汇总分析（批间一致性 / 能否合并）→ 导出报告 / PPT
@@ -912,7 +912,7 @@ def run_ocr(cfg: dict, proc: list[dict], img_hash: str):
 
 # ======================= 主界面 =======================
 def main():
-    st.set_page_config(page_title="药学实验结果分析助手", page_icon="🧪", layout="wide")
+    st.set_page_config(page_title="实验数据核对器", page_icon="🧪", layout="wide")
     if "upload_ver" not in st.session_state:
         st.session_state.upload_ver = 0
     if "batches" not in st.session_state:
@@ -920,7 +920,7 @@ def main():
 
     cfg = sidebar()
 
-    st.title("🧪 药学实验结果分析助手")
+    st.title("🧪 实验数据核对器")
     st.caption("逐批上传 → 识图 → 核对 → **入册**。多批累积后一次性汇总分析，出一份报告 / PPT。")
 
     if st.session_state.get("flash"):
