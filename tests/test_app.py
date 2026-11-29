@@ -257,5 +257,20 @@ try:
 except Exception as e:
     check("单批模板可正常格式化", False, repr(e))
 
+print("\n[8] 单位量级检查")
+check("同一单位不报警",
+      app.unit_scale_warnings("0.82 μg/mL\n1.15 μg/mL") == [])
+check("mg/mL 与 μg/mL 混用要报警",
+      len(app.unit_scale_warnings("0.82 mg/mL\n1.15 μg/mL")) == 1,
+      app.unit_scale_warnings("0.82 mg/mL\n1.15 μg/mL"))
+check("µ(U+00B5) 与 μ(U+03BC) 视为同一单位，不报警",
+      app.unit_scale_warnings("0.82 µg/mL\n1.15 μg/mL") == [],
+      app.unit_scale_warnings("0.82 µg/mL\n1.15 μg/mL"))
+check("g/L 与 mg/L 也算混用",
+      len(app.unit_scale_warnings("1.2 g/L\n800 mg/L")) == 1)
+check("报警文案含具体单位",
+      "mg" in app.unit_scale_warnings("1 mg/mL\n1 μg/mL")[0])
+check("空文本不崩", app.unit_scale_warnings("") == [])
+
 print(f"\n结果：{ok} 通过 / {fail} 失败")
 sys.exit(1 if fail else 0)

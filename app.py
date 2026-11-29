@@ -484,6 +484,39 @@ def clean_ocr(text: str) -> str:
     return "\n".join(out)
 
 
+# 质量浓度单位：g/mL、g/L、g/dL 等，带可选量级前缀
+_CONC_UNIT_RE = re.compile(r"([kmunμµ]?)\s*g\s*/\s*(m?l|dl|m3)\b", re.I)
+
+
+def _norm_prefix(pre: str) -> str:
+    """µ(MICRO SIGN) 与 μ(GREEK MU)、u 全部归一成 μ，避免把排版差异误报成错误。"""
+    p = (pre or "").strip().lower().replace("µ", "μ").replace("u", "μ")
+    return p
+
+
+def unit_scale_warnings(text: str) -> list[str]:
+    """检测同一基单位下混用了不同量级前缀，例如 mg/mL 与 μg/mL 同时出现。
+
+    刻意不做任何自动换算——只提示人工核对。换算是这行代码最不该替人做的决定。
+    """
+    found: dict[str, set[str]] = {}
+    for m in _CONC_UNIT_RE.finditer(text or ""):
+        pre = _norm_prefix(m.group(1))
+        base = "g/" + m.group(2).lower()
+        found.setdefault(base, set()).add(pre + "g")
+
+    warns: list[str] = []
+    for base, units in found.items():
+        if len(units) > 1:
+            order = {"kg": 0, "g": 1, "mg": 2, "μg": 3, "ng": 4}
+            names = " / ".join(sorted(units, key=lambda u: order.get(u, 9)))
+            warns.append(
+                f"同一单位族（{base}）里混用了不同量级：**{names}**。"
+                f"相邻量级相差 1000 倍，请确认不是漏写或多个量级混抄。"
+            )
+    return warns
+
+
 # ======================= 批次 =======================
 def batch_combined_text(batches: list[dict]) -> str:
     parts = []
@@ -986,6 +1019,9 @@ def main():
         m4.metric("数值冲突", f"{len(only_a) + len(only_b)} 处",
                   delta="需人工确认" if (only_a or only_b) else None,
                   delta_color="inverse")
+
+        for _w in unit_scale_warnings(ocr_a):
+            st.warning("⚠️ 单位检查：" + _w)
 
         if cfg["dual"] and ocr_b:
             conflicts = len(only_a) + len(only_b)
