@@ -272,5 +272,15 @@ check("报警文案含具体单位",
       "mg" in app.unit_scale_warnings("1 mg/mL\n1 μg/mL")[0])
 check("空文本不崩", app.unit_scale_warnings("") == [])
 
+print("\n[9] 数值一致率")
+check("完全相同 → 1.0", app.num_agreement("0.82 1.15", "0.82 1.15") == 1.0)
+check("单位符号不同但数值相同 → 不受影响",
+      app.num_agreement("32.5℃ 33℃", "32.5°C 33°C") == 1.0)
+check("部分重合 → 0.5", app.num_agreement("1 2", "2 3") == 0.5)
+check("完全不重合 → 0.0", app.num_agreement("1 2 3 4", "9 8 7 6") == 0.0)
+check("空文本 → 0.0", app.num_agreement("", "") == 0.0)
+check("文本差异大但数值一致 → 仍为 1.0（这是它相对文本相似度的优势）",
+      app.num_agreement("A: 1, 2 | B: 3", "1\n2\n3\n（格式完全不同）") == 1.0)
+
 print(f"\n结果：{ok} 通过 / {fail} 失败")
 sys.exit(1 if fail else 0)

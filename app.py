@@ -373,6 +373,19 @@ def diff_nums(a: str, b: str) -> tuple[list[str], list[str], float]:
     return only_a, only_b, ratio
 
 
+def num_agreement(a: str, b: str) -> float:
+    """两次识别的「数值集合重合度」（0~1）。
+
+    与文本相似度不同，它对排版、单位符号写法（℃ 与 °C）的差异免疫，
+    更适合作为「两次识别是否一致」的判断依据。
+    """
+    ca, cb = canon_nums(a), canon_nums(b)
+    total = max(sum(ca.values()), sum(cb.values()))
+    if total == 0:
+        return 0.0
+    return sum((ca & cb).values()) / total
+
+
 def numeric_flags(report: str, source: str) -> list[str]:
     src = set(canon_nums(source))
     out = [n for n in canon_nums(report) if n not in src]
@@ -878,7 +891,7 @@ def sidebar() -> dict:
 
 
 # ======================= 识图 =======================
-def run_ocr(cfg: dict, proc: list[dict], img_hash: str):
+def run_ocr(cfg: dict, proc: list[dict], ocr_key: str):
     text_a, text_b = [], None
     hint = DATA_TYPES.get(cfg.get("data_type", ""), {}).get("ocr_hint", "")
     pa = OCR_PROMPT + (("\n\n补充说明：\n" + hint) if hint else "")
@@ -895,18 +908,32 @@ def run_ocr(cfg: dict, proc: list[dict], img_hash: str):
                         for item in proc
                     )
     except Exception as e:  # noqa: BLE001
-        st.session_state.ocr_hash = img_hash
+        st.session_state.ocr_hash = ocr_key
         st.session_state.ocr_status = "failed"
         st.session_state.ocr_err = friendly_error(e)
         return
 
     joined = clean_ocr("\n\n---\n\n".join(text_a))
+    # 空结果必须当作失败：否则界面会显示一个空白编辑器，且没有任何提示
+    if not joined.strip():
+        st.session_state.ocr_hash = ocr_key
+        st.session_state.ocr_status = "failed"
+        st.session_state.ocr_err = (
+            "模型没有返回任何内容（识别结果为空）。\n\n"
+            "常见原因：图片过于模糊、画面中几乎没有可读文字，或接口偶发异常。\n"
+            "请点下方按钮重试；若反复为空，请换一张更清晰的图。")
+        return
+
     if text_b:
         text_b = clean_ocr(text_b)
-    st.session_state.ocr_hash = img_hash
+        if not text_b.strip():
+            text_b = None
+
+    st.session_state.ocr_hash = ocr_key
     st.session_state.ocr_status = "ok"
     st.session_state.ocr_a = joined
     st.session_state.ocr_b = text_b
+    st.session_state.ocr_b_missing = bool(cfg["dual"] and text_b is None)
     st.session_state.edited_text = joined
 
 
@@ -994,8 +1021,11 @@ def main():
             st.warning("请先在左侧填写 API Key。")
             st.stop()
 
-        if st.session_state.get("ocr_hash") != img_hash:
-            run_ocr(cfg, proc, img_hash)
+        # 缓存键必须包含数据类型与双次开关：否则改设置后仍沿用旧识别结果，
+        # 用户会以为换了模板就重新识别了，对照实验因此失效。
+        ocr_key = f"{img_hash}|{cfg['data_type']}|{int(cfg['dual'])}"
+        if st.session_state.get("ocr_hash") != ocr_key:
+            run_ocr(cfg, proc, ocr_key)
 
         if st.session_state.get("ocr_status") != "ok":
             st.error(st.session_state.get("ocr_err", "识图失败，原因未知。"))
@@ -1012,13 +1042,17 @@ def main():
         if cfg["dual"] and ocr_b:
             only_a, only_b, ratio = diff_nums(ocr_a, ocr_b)
 
+        num_agree = num_agreement(ocr_a, ocr_b) if ocr_b else None
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("本批图片", f"{len(proc)} 张")
         m2.metric("识别字符", f"{len(ocr_a)}")
-        m3.metric("双次一致度", f"{ratio * 100:.1f}%" if ocr_b else "未启用")
+        m3.metric("数值一致率", f"{num_agree * 100:.1f}%" if num_agree is not None else "未启用")
         m4.metric("数值冲突", f"{len(only_a) + len(only_b)} 处",
                   delta="需人工确认" if (only_a or only_b) else None,
                   delta_color="inverse")
+
+        if st.session_state.get("ocr_b_missing"):
+            st.caption("⚠️ 第二次识别没有返回内容，本次只做了单遍识别，无法交叉校验。")
 
         for _w in unit_scale_warnings(ocr_a):
             st.warning("⚠️ 单位检查：" + _w)
@@ -1037,8 +1071,14 @@ def main():
                 with cc2:
                     st.markdown("**只在第 2 次出现**")
                     st.code(", ".join(only_b) if only_b else "—", language=None)
-                if ratio < 0.85:
-                    st.error("两次识别差异较大，可能是文字过小或模糊。建议调高截图分辨率，或分区域截图分批上传。")
+                if num_agree is not None and num_agree < 0.95:
+                    st.error(
+                        f"两次识别的数值一致率只有 {num_agree * 100:.1f}%，"
+                        "说明有较多数字两次对不上。建议先核对下列冲突项；"
+                        "若仍无法确认，请重新截图或分区域上传。")
+                st.caption(
+                    f"文本相似度 {ratio * 100:.1f}%（仅作参考：排版、单位符号差异也会拉低它，"
+                    "不作为可信度判断依据）")
 
         # ---- 对照区 ----
         st.divider()
